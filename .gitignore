@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+chroma_db/
+.idea/
+sheet_dump.txt
+all_sheets.txt
+proposal2.txt
+excel_dump.txt
+b2b_dump.txt
+test_out.txt

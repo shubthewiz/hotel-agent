@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Pricing Assistant</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a6fe8, #0d47a1);
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.25);
+      flex-shrink: 0;
+    }
+    .header-icon { font-size: 30px; }
+    .header h1  { font-size: 19px; font-weight: 700; }
+    .header p   { font-size: 12px; opacity: .75; margin-top: 2px; }
+
+    /* ── Chat area ── */
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      scroll-behavior: smooth;
+    }
+
+    /* ── Welcome ── */
+    #welcome {
+      text-align: center;
+      padding: 36px 20px 24px;
+      color: #444;
+    }
+    #welcome h2 { font-size: 22px; color: #1a6fe8; margin-bottom: 8px; }
+    #welcome p  { font-size: 14px; line-height: 1.65; color: #555; margin-bottom: 20px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .chip {
+      background: white;
+      border: 1.5px solid #1a6fe8;
+      color: #1a6fe8;
+      padding: 8px 14px;
+      border-radius: 22px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .18s;
+      user-select: none;
+    }
+    .chip:hover { background: #1a6fe8; color: white; }
+
+    /* ── Message row ── */
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 82%;
+      animation: fadeIn .2s ease;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+
+    .message.user      { align-self: flex-end;   flex-direction: row-reverse; }
+    .message.assistant { align-self: flex-start; }
+
+    .avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .assistant .avatar { background: #1a6fe8; }
+    .user .avatar      { background: #2e7d32; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .assistant .bubble {
+      background: white;
+      border-radius: 4px 18px 18px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+      color: #1a1a1a;
+    }
+    .user .bubble {
+      background: #1a6fe8;
+      color: white;
+      border-radius: 18px 4px 18px 18px;
+    }
+
+    /* Markdown inside bubble */
+    .bubble p       { margin: 5px 0; }
+    .bubble p:first-child { margin-top: 0; }
+    .bubble p:last-child  { margin-bottom: 0; }
+    .bubble strong  { font-weight: 600; }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 6px 0; }
+    .bubble li      { margin: 3px 0; }
+    .bubble h1, .bubble h2, .bubble h3 { margin: 10px 0 4px; font-size: 15px; font-weight: 700; }
+    .bubble code {
+      background: #f4f4f4;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-family: 'Courier New', monospace;
+    }
+    .bubble pre {
+      background: #f4f4f4;
+      padding: 10px 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .bubble pre code { background: none; padding: 0; }
+    .bubble table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 10px 0;
+      font-size: 13px;
+    }
+    .bubble th, .bubble td {
+      border: 1px solid #ddd;
+      padding: 7px 10px;
+      text-align: left;
+    }
+    .bubble th { background: #eef3ff; font-weight: 600; }
+    .bubble tr:hover td { background: #fafafa; }
+    .bubble blockquote {
+      border-left: 3px solid #1a6fe8;
+      padding-left: 12px;
+      color: #555;
+      margin: 8px 0;
+    }
+    .bubble hr { border: none; border-top: 1px solid #eee; margin: 10px 0; }
+
+    /* ── Typing dots ── */
+    .typing {
+      display: flex; gap: 5px;
+      align-items: center;
+      padding: 4px 2px;
+    }
+    .typing span {
+      width: 8px; height: 8px;
+      background: #bbb;
+      border-radius: 50%;
+      animation: bounce 1.1s infinite ease-in-out;
+    }
+    .typing span:nth-child(2) { animation-delay: .18s; }
+    .typing span:nth-child(3) { animation-delay: .36s; }
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30%           { transform: translateY(-7px); }
+    }
+
+    /* ── Badges (calculating + RAG retrieval) ── */
+    .calc-badge, .rag-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 14px;
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-top: 4px;
+    }
+    .calc-badge {
+      background: #eef3ff;
+      color: #1a6fe8;
+      border: 1px solid #c7d8ff;
+      animation: pulseFade 1.4s ease-in-out infinite;
+    }
+    .rag-badge {
+      background: #f0fdf4;
+      color: #16a34a;
+      border: 1px solid #bbf7d0;
+    }
+    .calc-badge-dot {
+      width: 7px; height: 7px;
+      background: #1a6fe8;
+      border-radius: 50%;
+      animation: pulseDot 1.4s ease-in-out infinite;
+    }
+    .rag-badge-dot {
+      width: 7px; height: 7px;
+      background: #16a34a;
+      border-radius: 50%;
+    }
+    @keyframes pulseFade {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.55; }
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.4); }
+    }
+
+    /* ── Input area ── */
+    .input-area {
+      padding: 14px 18px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+    textarea {
+      flex: 1;
+      border: 1.5px solid #ddd;
+      border-radius: 22px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-family: inherit;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      overflow-y: auto;
+      transition: border-color .2s;
+    }
+    textarea:focus { border-color: #1a6fe8; }
+    #send-btn {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: #1a6fe8;
+      color: white;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: background .2s, transform .1s;
+    }
+    #send-btn:hover:not(:disabled) { background: #1454b8; }
+    #send-btn:active { transform: scale(.93); }
+    #send-btn:disabled { background: #bbb; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">✈️</div>
+  <div>
+    <h1>Travel Pricing Assistant</h1>
+    <p>Northeast India · Hotel & Itinerary Quotes</p>
+  </div>
+</div>
+
+<div id="chat">
+  <div id="welcome">
+    <h2>Welcome! 🏔️</h2>
+    <p>
+      I calculate exact hotel and itinerary costs for<br>
+      <strong>Meghalaya</strong> and <strong>Arunachal Pradesh</strong> — any combination of<br>
+      destinations, nights, persons, meal plans, and vehicles.
+    </p>
+    <div class="chips">
+      <div class="chip" onclick="useSuggestion(this)">Meghalaya Comfort Stay, AP plan, 2 nights, 3 people</div>
+      <div class="chip" onclick="useSuggestion(this)">Compare all Meghalaya categories with AP plan for 2 people, 1 night</div>
+      <div class="chip" onclick="useSuggestion(this)">3 nights Meghalaya Premium (MAP) + 2 nights Arunachal Economy (CP), Innova for 5 days, 4 people</div>
+      <div class="chip" onclick="useSuggestion(this)">Cheapest Arunachal option with all meals included for 2 people, 3 nights</div>
+    </div>
+  </div>
+</div>
+
+<div class="input-area">
+  <textarea id="msg" rows="1" placeholder="Ask about hotel prices, meal plans, multi-leg itineraries…"></textarea>
+  <button id="send-btn" onclick="send()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <line x1="22" y1="2" x2="11" y2="13"/>
+      <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+  marked.setOptions({ breaks: true });
+
+  const chat    = document.getElementById('chat');
+  const msgBox  = document.getElementById('msg');
+  const sendBtn = document.getElementById('send-btn');
+  const history = [];
+
+  msgBox.addEventListener('input', () => {
+    msgBox.style.height = 'auto';
+    msgBox.style.height = Math.min(msgBox.scrollHeight, 120) + 'px';
+  });
+  msgBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  function useSuggestion(el) {
+    msgBox.value = el.textContent.trim();
+    send();
+  }
+
+  function removeWelcome() {
+    const w = document.getElementById('welcome');
+    if (w) w.remove();
+  }
+
+  function scrollBottom() { chat.scrollTop = chat.scrollHeight; }
+
+  function appendUserMessage(text) {
+    removeWelcome();
+    const row = document.createElement('div');
+    row.className = 'message user';
+    row.innerHTML = `<div class="avatar">👤</div><div class="bubble"></div>`;
+    row.querySelector('.bubble').textContent = text;
+    chat.appendChild(row);
+    scrollBottom();
+  }
+
+  function createAssistantBubble() {
+    removeWelcome();
+    const row = document.createElement('div');
+    row.className = 'message assistant';
+    row.id = 'active-row';
+    row.innerHTML = `
+      <div class="avatar">🤖</div>
+      <div class="bubble">
+        <div class="typing"><span></span><span></span><span></span></div>
+      </div>`;
+    chat.appendChild(row);
+    scrollBottom();
+    return row.querySelector('.bubble');
+  }
+
+  function showCalcBadge(bub, msg) {
+    let badge = bub.querySelector('.calc-badge');
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.className = 'calc-badge';
+      badge.innerHTML = `<div class="calc-badge-dot"></div><span></span>`;
+      bub.appendChild(badge);
+    }
+    badge.querySelector('span').textContent = msg;
+    scrollBottom();
+  }
+
+  async function send() {
+    const text = msgBox.value.trim();
+    if (!text || sendBtn.disabled) return;
+
+    msgBox.value = '';
+    msgBox.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    history.push({ role: 'user', content: text });
+    appendUserMessage(text);
+    const bub = createAssistantBubble();
+
+    let reply      = '';
+    let hasContent = false;   // true once first real content (text or badge) arrives
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        for (const line of decoder.decode(value).split('\n')) {
+          if (!line.startsWith('data: ')) continue;
+          const payload = line.slice(6);
+          if (payload === '[DONE]') continue;
+
+          let parsed;
+          try { parsed = JSON.parse(payload); } catch (_) { continue; }
+
+          if (typeof parsed === 'string') {
+            // ── Regular text chunk ─────────────────────────────────
+            if (!hasContent) {
+              hasContent = true;
+              bub.innerHTML = '';
+            }
+            const badge = bub.querySelector('.calc-badge');
+            if (badge) badge.remove();
+
+            reply += parsed;
+            bub.innerHTML = marked.parse(reply);
+            scrollBottom();
+
+          } else if (parsed.__retrieve__) {
+            // ── RAG retrieval indicator ────────────────────────────
+            if (!hasContent) {
+              hasContent = true;
+              bub.innerHTML = '';
+            }
+            const rb = document.createElement('div');
+            rb.className = 'rag-badge';
+            rb.innerHTML = `<div class="rag-badge-dot"></div><span>📚 Retrieved ${parsed.__retrieve__} relevant docs from vector DB</span>`;
+            bub.appendChild(rb);
+            scrollBottom();
+
+          } else if (parsed.__status__) {
+            // ── Tool-call status ───────────────────────────────────
+            if (!hasContent) {
+              hasContent = true;
+              bub.innerHTML = '';
+            }
+            showCalcBadge(bub, parsed.__status__);
+          }
+        }
+      }
+
+      history.push({ role: 'assistant', content: reply });
+
+    } catch (err) {
+      const activeRow = document.getElementById('active-row');
+      if (activeRow) activeRow.remove();
+      const row = document.createElement('div');
+      row.className = 'message assistant';
+      row.innerHTML = `<div class="avatar">🤖</div><div class="bubble">⚠️ Error: ${err.message}. Please try again.</div>`;
+      chat.appendChild(row);
+      console.error(err);
+    }
+
+    const activeRow = document.getElementById('active-row');
+    if (activeRow) activeRow.removeAttribute('id');
+
+    sendBtn.disabled = false;
+    msgBox.focus();
+  }
+</script>
+</body>
+</html>
